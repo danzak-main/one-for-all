@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
 
 /**
  * Counts what you mine this session: ores (by their base item, so an Enchanted Diamond counts as
- * 160 Diamonds) and powder.
+ * 160 Diamonds), gemstones (in Rough ones, so a Flawed counts as 80) and powder.
  *
  * Where the numbers come from:
  * <ul>
@@ -26,6 +26,8 @@ import java.util.regex.Pattern;
  * into an Enchanted Diamond isn't counted twice.</li>
  * <li>Powder totals from the scoreboard (or the tab list's Powders widget when the scoreboard
  * doesn't show them); the tracker counts how much they go up.</li>
+ * <li>Some chat messages, to know which items weren't mined (corpse and Nucleus loot, the Metal
+ * Detector, the Bazaar) and which Flawed gemstones came from Pristine rather than from crafting.</li>
  * </ul>
  * No Minecraft in here, so it can be tested on its own.
  */
@@ -42,19 +44,41 @@ public final class MiningTracker {
 		LAPIS("Lapis", "lapis_lazuli", 0xFF4A6FE0, false),
 		REDSTONE("Redstone", "redstone", 0xFFE0453A, false),
 		EMERALD("Emerald", "emerald", 0xFF3FD46A, false),
+		RUBY("Ruby", "red_stained_glass", 0xFFE8465A),
+		AMETHYST("Amethyst", "purple_stained_glass", 0xFFB26BE8),
+		JADE("Jade", "lime_stained_glass", 0xFF6FDB4F),
+		SAPPHIRE("Sapphire", "light_blue_stained_glass", 0xFF5FB4F0),
+		AMBER("Amber", "orange_stained_glass", 0xFFF09A3C),
+		TOPAZ("Topaz", "yellow_stained_glass", 0xFFF2DC4A),
+		JASPER("Jasper", "magenta_stained_glass", 0xFFE667C8),
+		OPAL("Opal", "white_stained_glass", 0xFFF2F2F2),
+		AQUAMARINE("Aquamarine", "blue_stained_glass", 0xFF5C86F5),
+		CITRINE("Citrine", "brown_stained_glass", 0xFFB98252),
+		ONYX("Onyx", "black_stained_glass", 0xFF8B8798),
+		PERIDOT("Peridot", "green_stained_glass", 0xFF7FA83A),
 		MITHRIL_POWDER("Mithril Powder", "lime_dye", 0xFF4FBF3A, true),
 		GEMSTONE_POWDER("Gemstone Powder", "magenta_dye", 0xFFE070E0, true),
 		GLACITE_POWDER("Glacite Powder", "light_blue_dye", 0xFF7FD0F0, true);
 
 		public final String label, icon;
 		public final int color;
-		public final boolean powder;
+		public final boolean powder, gemstone;
 
 		Resource(String label, String icon, int color, boolean powder) {
+			this(label, icon, color, powder, false);
+		}
+
+		/** A gemstone, with the glass its blocks are made of as the icon. */
+		Resource(String label, String icon, int color) {
+			this(label, icon, color, false, true);
+		}
+
+		Resource(String label, String icon, int color, boolean powder, boolean gemstone) {
 			this.label = label;
 			this.icon = icon;
 			this.color = color;
 			this.powder = powder;
+			this.gemstone = gemstone;
 		}
 	}
 
@@ -89,6 +113,32 @@ public final class MiningTracker {
 		ore(Resource.EMERALD, "EMERALD", "Emerald", "ENCHANTED_EMERALD", "Enchanted Emerald", "ENCHANTED_EMERALD_BLOCK", "Enchanted Emerald Block");
 	}
 
+	/** 80 Rough make a Flawed, 80 Flawed a Fine, 80 Fine a Flawless. Perfect ones only come from the Forge. */
+	static final long GEM_STEP = 80;
+
+	static {
+		String[] tiers = {"Rough", "Flawed", "Fine", "Flawless"};
+		for (Resource r : Resource.values()) {
+			if (!r.gemstone) continue;
+			long weight = 1;
+			for (String tier : tiers) {
+				put(r, weight, tier.toUpperCase(Locale.ROOT) + "_" + r.name() + "_GEM", tier + " " + r.label + " Gemstone");
+				weight *= GEM_STEP;
+			}
+		}
+	}
+
+	/** Hypixel puts a symbol in front of gemstone names, and has changed which ones, so skip to the first letter. */
+	private static String plainName(String name) {
+		int i = 0;
+		while (i < name.length() && !Character.isLetter(name.charAt(i))) i++;
+		return name.substring(i).trim().toLowerCase(Locale.ROOT);
+	}
+
+	private static Unit byName(String name) {
+		return BY_NAME.get(plainName(name));
+	}
+
 	/** Whether the inventory scan needs to look at an item with this SkyBlock id. */
 	public static boolean tracks(String skyblockId) {
 		return skyblockId != null && BY_ID.containsKey(skyblockId);
@@ -115,6 +165,16 @@ public final class MiningTracker {
 	private static final Pattern SACK_LINE = Pattern.compile("^\\s*([+-][\\d,]+) (.+?) \\((.+)\\)\\s*$");
 	private static final Pattern WITHDRAW = Pattern.compile("Moved ([\\d,]+) (.+?) from your Sacks to your inventory\\.?");
 
+	/** Bought, claimed, or handed back from a cancelled sell offer. */
+	private static final Pattern BAZAAR = Pattern.compile("^\\[Bazaar] (?:Claimed|Bought|Cancelled! Refunded) ([\\d,]+)x (.+?) (?:worth|for|from) .*");
+	private static final Pattern PRISTINE = Pattern.compile("^PRISTINE! You found (.+?)(?: x([\\d,]+))?!\\s*$");
+	private static final Pattern METAL_DETECTOR = Pattern.compile("^You found (.+?)(?: x([\\d,]+))? with your Metal Detector!\\s*$");
+	/** Loot that's handed to you rather than mined. Treasure chests aren't here: they're part of mining. */
+	private static final Pattern LOOT_START = Pattern.compile("^\\s*(?:\\S+ CORPSE LOOT!|CRYSTAL NUCLEUS LOOT BUNDLE).*");
+	private static final Pattern LOOT_ITEM = Pattern.compile("^\\s{2,}(.+?)(?: x([\\d,]+))?\\s*$");
+	/** The lines of one loot message arrive together. */
+	static final long LOOT_MS = 2_000;
+
 	public enum PowderSource { SCOREBOARD, TAB }
 
 	private final EnumMap<Resource, Long> totals = new EnumMap<>(Resource.class);
@@ -125,8 +185,25 @@ public final class MiningTracker {
 	private final EnumMap<Resource, Long> powderLast = new EnumMap<>(Resource.class);
 	private long scoreboardPowderAt = Long.MIN_VALUE / 2;
 
-	private long supercraftAt = Long.MIN_VALUE / 2, stashAt = Long.MIN_VALUE / 2, bazaarAt = Long.MIN_VALUE / 2;
-	private String bazaarText = "", supercraftText = "";
+	private long supercraftAt = Long.MIN_VALUE / 2, stashAt = Long.MIN_VALUE / 2, lootUntil = Long.MIN_VALUE / 2;
+	private String supercraftText = "";
+	/** Items chat told us about, until they show up in a sack message or the inventory. */
+	private static final class Expected {
+		final Unit unit;
+		final long until;
+		long count;
+
+		Expected(Unit unit, long count, long until) {
+			this.unit = unit;
+			this.count = count;
+			this.until = until;
+		}
+	}
+	/** Bought or looted, so not to be counted. */
+	private final List<Expected> notMined = new ArrayList<>();
+	/** Flawed gemstones from Pristine: mined, whatever else the sack message looks like. */
+	private final List<Expected> pristine = new ArrayList<>();
+	private Map<String, Integer> inventoryCounts = Map.of();
 	/** Enchanted items that landed in the inventory, until a sack message can say what they were made of. */
 	private record Pending(Resource resource, long amount, long until) {}
 	private final List<Pending> pending = new ArrayList<>();
@@ -165,7 +242,8 @@ public final class MiningTracker {
 	public void onSackMessage(String added, String removed, long now) {
 		// Moving a stash into your sacks isn't mining
 		boolean stash = now - stashAt < SACK_DELAY_MS;
-		EnumMap<Resource, TreeMap<Long, Long>> plus = sackLines(added, '+', now), minus = sackLines(removed, '-', now);
+		EnumMap<Resource, Long> found = new EnumMap<>(Resource.class);
+		EnumMap<Resource, TreeMap<Long, Long>> plus = sackLines(added, '+', now, found), minus = sackLines(removed, '-', now, found);
 		// A long list ends in "and 12 other items", so what an enchanted item was made of may be missing
 		boolean cutOff = removed != null && removed.contains("other items");
 		for (Resource r : Resource.values()) {
@@ -179,7 +257,9 @@ public final class MiningTracker {
 			for (long size : sizes.keySet()) {
 				long came = in.getOrDefault(size, 0L);
 				if (size > 1) {
-					long made = cutOff ? came : Math.min(taken, came);
+					// Pristine drops look just like crafted ones here, but chat said how many there were
+					long crafted = size == GEM_STEP ? came - Math.min(came, found.getOrDefault(r, 0L)) : came;
+					long made = cutOff ? crafted : Math.min(taken, crafted);
 					taken = Math.max(0, taken - made);
 					came -= made;
 					compacted += made;
@@ -222,45 +302,101 @@ public final class MiningTracker {
 
 	/**
 	 * What one sack hover lists, by resource and then by item size (1 for Iron, 160 for Enchanted
-	 * Iron), in base items. Skips what came from the Bazaar or a supercraft.
+	 * Iron), in base items. Skips loot and what came from the Bazaar or a supercraft. Adds what
+	 * Pristine gave to {@code found}, also in base items.
 	 */
-	private EnumMap<Resource, TreeMap<Long, Long>> sackLines(String hover, char sign, long now) {
+	private EnumMap<Resource, TreeMap<Long, Long>> sackLines(String hover, char sign, long now, EnumMap<Resource, Long> found) {
 		EnumMap<Resource, TreeMap<Long, Long>> out = new EnumMap<>(Resource.class);
 		if (hover == null) return out;
-		boolean bazaar = sign == '+' && now - bazaarAt < SACK_DELAY_MS;
 		boolean crafted = sign == '+' && now - supercraftAt < SACK_DELAY_MS;
 		for (String line : hover.split("\n")) {
 			Matcher m = SACK_LINE.matcher(line);
 			if (!m.matches() || m.group(1).charAt(0) != sign) continue;
 			long delta = parse(m.group(1).substring(1));
 			if (delta <= 0) continue;
-			String name = m.group(2).trim().toLowerCase(Locale.ROOT);
+			String name = plainName(m.group(2));
 			Unit unit = BY_NAME.get(name);
 			if (unit == null) continue;
-			// "[Bazaar] Claimed 640x Enchanted Iron ..." lands in your sacks too
-			if (bazaar && bazaarText.contains(name)) continue;
-			// Supercrafting can take from the inventory, which the "removed" part doesn't show
-			if (crafted && unit.weight() > 1 && supercraftText.contains(name)) continue;
+			if (sign == '+') {
+				// "[Bazaar] Claimed 640x Enchanted Iron ..." lands in your sacks too, and so does loot
+				long skip = take(notMined, unit, delta, now);
+				if (skip > 0) say("not counted: " + number(skip * unit.weight()) + " " + unit.resource().label + " bought or looted");
+				delta -= skip;
+				long proc = take(pristine, unit, delta, now);
+				if (proc > 0) found.merge(unit.resource(), proc * unit.weight(), Long::sum);
+				// Supercrafting can take from the inventory, which the "removed" part doesn't show
+				if (crafted && unit.weight() > 1 && supercraftText.contains(name)) delta = proc;
+				if (delta <= 0) continue;
+			}
 			out.computeIfAbsent(unit.resource(), k -> new TreeMap<>()).merge(unit.weight(), delta * unit.weight(), Long::sum);
 		}
 		return out;
 	}
 
+	/** Takes up to {@code wanted} of one exact item off the list. Returns how many it took. */
+	private static long take(List<Expected> list, Unit unit, long wanted, long now) {
+		list.removeIf(e -> now > e.until || e.count <= 0);
+		long left = wanted;
+		for (Expected e : list) {
+			if (left <= 0) break;
+			if (!e.unit.equals(unit)) continue;
+			long used = Math.min(left, e.count);
+			e.count -= used;
+			left -= used;
+		}
+		return wanted - left;
+	}
+
+	/** Chat named something that isn't mined, so it's skipped when it arrives. */
+	private void skip(String name, String count, long now) {
+		Unit unit = byName(name);
+		if (unit == null) return;
+		long n = count == null ? 1 : parse(count);
+		// It may have reached the inventory just before the message did, and be waiting there
+		if (unit.weight() > 1) n -= dropPending(unit.resource(), n * unit.weight()) / unit.weight();
+		if (n > 0) notMined.add(new Expected(unit, n, now + SACK_DELAY_MS));
+	}
+
+	/** Loot messages, Pristine and the Bazaar. */
+	private void onItemChat(String plain, long now) {
+		if (LOOT_START.matcher(plain).matches()) {
+			lootUntil = now + LOOT_MS;
+			return;
+		}
+		if (now <= lootUntil) {
+			Matcher item = LOOT_ITEM.matcher(plain);
+			if (plain.contains("\u25ac\u25ac")) lootUntil = Long.MIN_VALUE / 2;
+			else if (item.matches()) skip(item.group(1), item.group(2), now);
+		}
+		Matcher m = BAZAAR.matcher(plain);
+		if (m.matches()) {
+			skip(m.group(2), m.group(1), now);
+			return;
+		}
+		m = METAL_DETECTOR.matcher(plain);
+		if (m.matches()) {
+			skip(m.group(1), m.group(2), now);
+			return;
+		}
+		m = PRISTINE.matcher(plain);
+		if (m.matches()) {
+			Unit unit = byName(m.group(1));
+			if (unit != null) pristine.add(new Expected(unit, m.group(2) == null ? 1 : parse(m.group(2)), now + SACK_DELAY_MS));
+		}
+	}
+
 	/** Any chat line: catches "Moved 64 Mithril from your Sacks to your inventory." */
 	public void onChat(String plain, long now) {
 		if (plain == null) return;
+		for (String line : plain.split("\n")) onItemChat(line, now);
 		if (plain.startsWith("You Supercrafted ")) {
 			supercraftAt = now;
 			supercraftText = plain.toLowerCase(Locale.ROOT);
 		} else if (plain.startsWith("You have successfully transferred your items from this stash to your sacks")) stashAt = now;
 		else if (plain.toLowerCase(Locale.ROOT).contains("stash")) settle(now);
-		else if (plain.startsWith("[Bazaar] Claimed ")) {
-			bazaarAt = now;
-			bazaarText = plain.toLowerCase(Locale.ROOT);
-		}
 		Matcher m = WITHDRAW.matcher(plain);
 		if (!m.find()) return;
-		Unit unit = BY_NAME.get(m.group(2).trim().toLowerCase(Locale.ROOT));
+		Unit unit = byName(m.group(2));
 		if (unit == null) return;
 		if (now > withdrawnUntil) withdrawn.clear();
 		withdrawn.merge(unit.resource(), parse(m.group(1)) * unit.weight(), Long::sum);
@@ -274,11 +410,21 @@ public final class MiningTracker {
 	 */
 	public void onInventory(Map<String, Integer> countsById, boolean menuOpen, boolean sackMenu, long now) {
 		EnumMap<Resource, Long> now_ = new EnumMap<>(Resource.class), enchanted = new EnumMap<>(Resource.class);
+		// Bought or looted items that just arrived, and bigger items chat already explained, in base items
+		EnumMap<Resource, Long> skipped = new EnumMap<>(Resource.class), known = new EnumMap<>(Resource.class);
+		Map<String, Integer> countsBefore = inventoryCounts;
+		inventoryCounts = Map.copyOf(countsById);
 		for (Map.Entry<String, Integer> e : countsById.entrySet()) {
 			Unit unit = BY_ID.get(e.getKey());
 			if (unit == null) continue;
 			now_.merge(unit.resource(), unit.weight() * e.getValue(), Long::sum);
 			if (unit.weight() > 1) enchanted.merge(unit.resource(), unit.weight() * e.getValue(), Long::sum);
+			long more = e.getValue() - countsBefore.getOrDefault(e.getKey(), 0);
+			if (more <= 0 || notMined.isEmpty() && pristine.isEmpty() || inventoryBase == null || now < settleUntil) continue;
+			long skip = take(notMined, unit, more, now), proc = take(pristine, unit, more - skip, now);
+			skipped.merge(unit.resource(), skip * unit.weight(), Long::sum);
+			// Pristine drops are known to be mined, so they don't have to wait for a sack message either
+			if (unit.weight() > 1) known.merge(unit.resource(), (skip + proc) * unit.weight(), Long::sum);
 		}
 		EnumMap<Resource, Long> enchantedBefore = enchantedBase;
 		enchantedBase = enchanted;
@@ -306,9 +452,11 @@ public final class MiningTracker {
 				lostUntil = now + LOST_MS;
 				continue;
 			}
+			diff -= Math.min(diff, skipped.getOrDefault(r, 0L));
 			if (now <= withdrawnUntil) diff -= consume(withdrawn, r, diff);
 			if (diff > 0 && now <= lostUntil) diff -= consume(lost, r, diff);
-			long hold = Math.clamp(enchanted.getOrDefault(r, 0L) - enchantedBefore.getOrDefault(r, 0L), 0, Math.max(0, diff));
+			long bigger = enchanted.getOrDefault(r, 0L) - enchantedBefore.getOrDefault(r, 0L) - known.getOrDefault(r, 0L);
+			long hold = Math.clamp(bigger, 0, Math.max(0, diff));
 			if (hold > 0) pending.add(new Pending(r, hold, now + SACK_DELAY_MS));
 			gain(r, diff - hold, now, "inventory");
 		}

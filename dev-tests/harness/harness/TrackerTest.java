@@ -36,7 +36,8 @@ public final class TrackerTest {
 		check(t.total(Resource.MITHRIL) == 120 && t.total(Resource.TITANIUM) == 7, "mithril and titanium from the sack message");
 		check(t.total(Resource.DIAMOND) == 320, "an Enchanted Diamond counts as 160 Diamonds: " + t.total(Resource.DIAMOND));
 		check(t.total(Resource.GOLD) == 1024, "numbers with commas and items in two sacks");
-		check(t.mined().equals(List.of(Resource.MITHRIL, Resource.TITANIUM, Resource.DIAMOND, Resource.GOLD)), "gemstones ignored, display order kept");
+		check(t.total(Resource.RUBY) == 3, "gemstones from the same message");
+		check(t.mined().equals(List.of(Resource.MITHRIL, Resource.TITANIUM, Resource.DIAMOND, Resource.GOLD, Resource.RUBY)), "display order kept");
 		t.onSackAdded("Added items:\n  -50 Mithril (Mining Sack)", t0);
 		check(t.total(Resource.MITHRIL) == 120, "removals don't count");
 
@@ -110,6 +111,102 @@ public final class TrackerTest {
 		check(t.total(Resource.IRON) == 0, "moving your stash into your sacks doesn't count");
 		t.onSackHovers(List.of(ironHover), t0 + 40_000);
 		check(t.total(Resource.IRON) == 1_000, "and mining afterwards does");
+
+		System.out.println("Gemstones:");
+		String ruby = "\u2764 ", jade = "\u2618 ", newSymbol = "\ue010 ";
+		for (Resource gem : Resource.values()) {
+			if (!gem.gemstone) continue;
+			t = new MiningTrackerAccess().make();
+			t.onSackAdded("Added items:\n  +1 " + newSymbol + "Rough " + gem.label + " Gemstone (Gemstone Sack)\n  +1 Flawed " + gem.label + " Gemstone (Gemstone Sack)\n  +1 "
+					+ ruby + "Fine " + gem.label + " Gemstone (Gemstone Sack)", t0);
+			t.onInventory(Map.of(), false, false, t0);
+			t.onInventory(Map.of("ROUGH_" + gem.name() + "_GEM", 2, "FLAWLESS_" + gem.name() + "_GEM", 1), false, false, t0 + 100);
+			t.tick(t0 + 60_000);
+			check(t.total(gem) == 1 + 80 + 6_400 + 2 + 512_000 && t.mined().size() == 1, gem.label + ", every size, with any symbol in front: " + t.total(gem));
+		}
+		check(java.util.Arrays.stream(Resource.values()).filter(x -> x.gemstone).count() == 12, "all 12 of them");
+
+		System.out.println("Pristine:");
+		t = new MiningTrackerAccess().make();
+		t.onChat("PRISTINE! You found " + ruby + "Flawed Ruby Gemstone x20!", t0);
+		check(t.total(Resource.RUBY) == 0, "the chat message alone doesn't count, the sack message will");
+		t.onSackHovers(List.of("Added items:\n  +900 " + ruby + "Rough Ruby Gemstone (Gemstone Sack)\n  +20 " + ruby + "Flawed Ruby Gemstone (Gemstone Sack)"), t0 + 20_000);
+		check(t.total(Resource.RUBY) == 2_500, "900 Rough and 20 Flawed from Pristine is 2,500: " + t.total(Resource.RUBY));
+
+		// 960 Rough crafted into 12 Flawed in the sack, on top of the 20 from Pristine
+		String mixed = "Added items:\n  +900 " + ruby + "Rough Ruby Gemstone (Gemstone Sack)\n  +32 " + ruby + "Flawed Ruby Gemstone (Gemstone Sack)";
+		t = new MiningTrackerAccess().make();
+		t.onChat("PRISTINE! You found " + ruby + "Flawed Ruby Gemstone x20!", t0);
+		t.onSackHovers(List.of(mixed, "Removed items:\n  -960 " + ruby + "Rough Ruby Gemstone (Gemstone Sack)"), t0 + 20_000);
+		check(t.total(Resource.RUBY) == 2_500, "gems compacted in the same message aren't counted, Pristine ones are: " + t.total(Resource.RUBY));
+
+		t = new MiningTrackerAccess().make();
+		t.onChat("PRISTINE! You found " + ruby + "Flawed Ruby Gemstone x20!", t0);
+		t.onSackHovers(List.of("Added items:\n  +20 " + ruby + "Flawed Ruby Gemstone (Gemstone Sack)", "Removed items:\n  -5,000 " + ruby + "Rough Ruby Gemstone (Gemstone Sack)"), t0 + 20_000);
+		check(t.total(Resource.RUBY) == 1_600, "selling Rough ones out of your sacks doesn't eat Pristine drops: " + t.total(Resource.RUBY));
+
+		t = new MiningTrackerAccess().make();
+		t.onChat("PRISTINE! You found " + ruby + "Flawed Ruby Gemstone x20!", t0);
+		t.onSackHovers(List.of(mixed, "Removed items:\n  -64 Mithril (Mining Sack)\n  and 3 other items"), t0 + 20_000);
+		check(t.total(Resource.RUBY) == 2_500, "also when the removed list is cut off: " + t.total(Resource.RUBY));
+		t.onSackHovers(List.of("Added items:\n  +5 " + ruby + "Flawed Ruby Gemstone (Gemstone Sack)", "Removed items:\n  and 3 other items"), t0 + 25_000);
+		check(t.total(Resource.RUBY) == 2_500, "and one Pristine message is only used once: " + t.total(Resource.RUBY));
+
+		t = new MiningTrackerAccess().make();
+		t.onChat("PRISTINE! You found " + ruby + "Flawed Ruby Gemstone x20!", t0);
+		t.onChat("You Supercrafted " + ruby + "Flawed Ruby Gemstone x12!", t0 + 1_000);
+		t.onSackHovers(List.of(mixed), t0 + 20_000);
+		check(t.total(Resource.RUBY) == 2_500, "supercrafting Flawed ones while mining: " + t.total(Resource.RUBY));
+
+		t = new MiningTrackerAccess().make();
+		t.onInventory(Map.of(), false, false, t0);
+		t.onChat("PRISTINE! You found " + jade + "Flawed Jade Gemstone x2!", t0 + 50);
+		t.onInventory(Map.of("FLAWED_JADE_GEM", 2), false, false, t0 + 100);
+		check(t.total(Resource.JADE) == 160, "without a sack, a Pristine drop in the inventory counts right away: " + t.total(Resource.JADE));
+		t.tick(t0 + 60_000);
+		check(t.total(Resource.JADE) == 160, "and only once: " + t.total(Resource.JADE));
+
+		System.out.println("Gemstones that weren't mined:");
+		String line = "\u25ac".repeat(64);
+		t = new MiningTrackerAccess().make();
+		for (String l : List.of(line, "  LAPIS CORPSE LOOT!", "", "  REWARDS", "    \u2620 Fine Onyx Gemstone x2", "    Glacite Powder x500", line)) t.onChat(l, t0);
+		t.onSackAdded("Added items:\n  +2 \u2620 Fine Onyx Gemstone (Gemstone Sack)\n  +300 \u2620 Rough Onyx Gemstone (Gemstone Sack)", t0 + 20_000);
+		check(t.total(Resource.ONYX) == 300, "2 Fine Onyx from a corpse aren't 12,800 mined, the 300 Rough are: " + t.total(Resource.ONYX));
+		t.onSackAdded("Added items:\n  +1 \u2620 Fine Onyx Gemstone (Gemstone Sack)", t0 + 25_000);
+		check(t.total(Resource.ONYX) == 6_700, "only what the corpse gave is left out: " + t.total(Resource.ONYX));
+
+		t = new MiningTrackerAccess().make();
+		t.onInventory(Map.of(), false, false, t0);
+		t.onInventory(Map.of("FLAWLESS_RUBY_GEM", 1), false, false, t0 + 50);
+		for (String l : List.of(line, "  CRYSTAL NUCLEUS LOOT BUNDLE", "    " + ruby + "Flawless Ruby Gemstone", "    " + jade + "Fine Jade Gemstone x3", line)) t.onChat(l, t0 + 100);
+		t.onInventory(Map.of("FLAWLESS_RUBY_GEM", 1, "FINE_JADE_GEM", 3), false, false, t0 + 150);
+		t.tick(t0 + 60_000);
+		check(t.mined().isEmpty(), "a Nucleus bundle doesn't count, whether the items or the message come first: " + t.mined());
+
+		t = new MiningTrackerAccess().make();
+		t.onChat("You found " + jade + "Flawed Jade Gemstone x4 with your Metal Detector!", t0);
+		t.onSackAdded("Added items:\n  +4 " + jade + "Flawed Jade Gemstone (Gemstone Sack)\n  +10 " + jade + "Rough Jade Gemstone (Gemstone Sack)", t0 + 10_000);
+		check(t.total(Resource.JADE) == 10, "Metal Detector finds don't count: " + t.total(Resource.JADE));
+
+		t = new MiningTrackerAccess().make();
+		for (String l : List.of(line, "  CHEST LOCKPICKED", "", "  REWARDS", "    " + ruby + "Rough Ruby Gemstone x24", line)) t.onChat(l, t0);
+		t.onSackAdded("Added items:\n  +24 " + ruby + "Rough Ruby Gemstone (Gemstone Sack)", t0 + 10_000);
+		check(t.total(Resource.RUBY) == 24, "treasure chests you find while mining do: " + t.total(Resource.RUBY));
+
+		t = new MiningTrackerAccess().make();
+		t.onChat("[Bazaar] Bought 64x " + ruby + "Fine Ruby Gemstone for 1,200,000 coins!", t0);
+		t.onChat("[Bazaar] Claimed 1,000x " + jade + "Rough Jade Gemstone worth 4,000 coins bought for 4 each!", t0 + 1_000);
+		t.onChat("[Bazaar] Cancelled! Refunded 500x Mithril from cancelling Sell Offer!", t0 + 2_000);
+		t.onSackAdded("Added items:\n  +64 " + ruby + "Fine Ruby Gemstone (Gemstone Sack)\n  +1,250 " + jade + "Rough Jade Gemstone (Gemstone Sack)\n  +530 Mithril (Mining Sack)", t0 + 20_000);
+		check(t.total(Resource.RUBY) == 0 && t.total(Resource.JADE) == 250 && t.total(Resource.MITHRIL) == 30,
+				"bought, claimed and refunded from the Bazaar in a row, only what was mined on top counts: " + t.mined());
+
+		t = new MiningTrackerAccess().make();
+		t.onInventory(Map.of(), false, false, t0);
+		t.onChat("Moved 64 " + ruby + "Fine Ruby Gemstone from your Sacks to your inventory.", t0);
+		t.onInventory(Map.of("FINE_RUBY_GEM", 64), false, false, t0 + 100);
+		t.tick(t0 + 60_000);
+		check(t.total(Resource.RUBY) == 0, "taking gems out of your sacks isn't mining");
 
 		System.out.println("Things that aren't mining:");
 		t = new MiningTrackerAccess().make();
@@ -261,7 +358,7 @@ public final class TrackerTest {
 		check(Goals.parse("") == 0 && Goals.parse(null) == 0, "empty means no goal");
 		check(Goals.parse("abc") == -1 && Goals.parse("-5") == -1 && Goals.parse("1.2.3k") == -1 && Goals.parse("k") == -1, "nonsense is refused");
 		check(Goals.resource("mithril_powder") == Resource.MITHRIL_POWDER && Goals.resource("Gemstone Powder") == Resource.GEMSTONE_POWDER
-				&& Goals.resource("gold") == Resource.GOLD && Goals.resource("ruby") == null, "item names");
+				&& Goals.resource("gold") == Resource.GOLD && Goals.resource("ruby") == Resource.RUBY && Goals.resource("wheat") == null, "item names");
 		TrackerConfig cfg = new TrackerConfig();
 		t = new MiningTrackerAccess().make();
 		t.onGain(cfg.goals::add);
@@ -342,7 +439,7 @@ public final class TrackerTest {
 		check(GoalCommand.list(cfg, t).contains("Titanium: 100 / 6,000"), "/ofa goal lists it: " + GoalCommand.list(cfg, t));
 		check(GoalCommand.run(cfg, t, "titanium", "restart").contains("from zero") && cfg.goals.progress(Resource.TITANIUM) == 0, "restart");
 		check(GoalCommand.run(cfg, t, "titanium", "lots").contains("isn't an amount") && cfg.goals.target(Resource.TITANIUM) == 6_000, "a bad amount changes nothing");
-		check(GoalCommand.run(cfg, t, "ruby", "5k").contains("No item called"), "an unknown item");
+		check(GoalCommand.run(cfg, t, "wheat", "5k").contains("No item called"), "an unknown item");
 		check(GoalCommand.run(cfg, t, "titanium", "clear").contains("Cleared") && !cfg.goals.has(Resource.TITANIUM), "clear");
 
 		System.out.println("In the hub:");

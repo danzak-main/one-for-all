@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.0
+
+**The Mining Tracker counts gemstones.** All 12 of them: Ruby, Amethyst, Jade, Sapphire, Amber, Topaz, Jasper, Opal, Aquamarine, Citrine, Onyx and Peridot, each with its own rate per hour. Only the ones you've mined show up in the box, and you can hide any of them.
+
+- Counted in Rough ones: a Flawed is 80, a Fine 6,400 and a Flawless 512,000.
+- Pristine drops are included. Flawed gems you craft or compact aren't, because the Rough ones they're made of already counted.
+- Goals work too, like `/ofa goal ruby 500k`.
+- Gems from corpses, Crystal Nucleus bundles and the Metal Detector don't count, because you didn't mine them. Treasure chests do.
+
+**Bazaar fixes, for ores as well.** Instant buys and items handed back from a cancelled sell offer aren't counted as mined. If you claimed two orders in a row, only the last one used to be left out. And if you claim an order for something while you're mining it, what you mined still counts.
+
 ## 1.1.0
 
 **A new menu.** Categories are down the left with their own colours, features are cards with a switch, and that's most of what you see.

@@ -19,6 +19,7 @@ public class TrackerPreview {
 			now += 1000;
 			if (i % 2 == 0) t.onSackAdded("Added items:\n  +38 Mithril (Mining Sack)\n  +1 Titanium (Mining Sack)", now);
 			if (i % 5 == 0) t.onSackAdded("Added items:\n  +12 Diamond (Mining Sack)\n  +20 Gold Ingot (Mining Sack)\n  +17 Iron Ingot (Mining Sack)", now);
+			if (i % 3 == 0) t.onSackAdded("Added items:\n  +240 Rough Ruby Gemstone (Gemstone Sack)\n  +4 Flawed Ruby Gemstone (Gemstone Sack)\n  +95 Rough Jade Gemstone (Gemstone Sack)\n  +60 Rough Onyx Gemstone (Gemstone Sack)", now);
 			t.onPowder("Mithril", 40_000 + i * 31L, MiningTracker.PowderSource.SCOREBOARD, now);
 			t.tick(now);
 		}
