@@ -47,15 +47,17 @@ These are things One For All adds on top of reading other mods' settings. Find t
 
 A box on screen that counts what you mine, with a rate per hour and a timer that pauses when you stop.
 
-- Tracks Mithril, Titanium, Diamond, Gold, Iron, Coal, Lapis, Redstone and Emerald, all 12 gemstones, plus Mithril, Gemstone and Glacite Powder.
+- **Ores and metals:** Mithril, Titanium, Diamond, Gold, Iron, Coal, Lapis, Redstone, Emerald, Copper, Quartz, Umber, Tungsten, Glacite and Sulphur. Raw Iron, Raw Gold and Raw Copper count too.
+- **Blocks:** Obsidian, Glowstone, Red Sand, Sand, Mycelium, Netherrack, End Stone, Gravel, Flint, Ice, Snowballs, Hard Stone, Cobblestone and Stone.
+- **Gemstones and powder:** all 12 gemstones, plus Mithril, Gemstone and Glacite Powder.
 - Gemstones are counted in Rough ones: a Flawed is 80, a Fine 6,400 and a Flawless 512,000. Pristine drops are included. Gems you compact or craft aren't counted again.
-- Enchanted items count as 160 of the base item (an Enchanted Diamond Block is 25,600 Diamonds), so a compactor doesn't throw the numbers off. What a compactor makes inside your sacks isn't counted again.
+- Enchanted items count as what they're made of (an Enchanted Diamond is 160 Diamonds, an Enchanted Hard Stone is 576 Hard Stone), so a compactor doesn't throw the numbers off. What a compactor makes inside your sacks isn't counted again.
 - Counts what goes into your sacks and what lands in your inventory. Taking items out of your sacks isn't counted as mining, and neither is anything that changes while a chest, trade or other menu is open.
 - Powder comes from the scoreboard, or from the tab list's Powders widget if your scoreboard doesn't show it.
-- Shows up in the Dwarven Mines, Crystal Hollows, Mineshafts, Gold Mine and Deep Caverns, or anywhere you've mined in the last 10 minutes. You can move it, resize it and pick which items it shows.
+- Shows up in the Dwarven Mines, Crystal Hollows, Mineshafts, Golemforge and Deep Caverns, or anywhere else you've mined in the last 10 minutes. You can move it, resize it and pick which items it shows.
 - Keep Hypixel's sack notifications on (in `/settings`). The tracker reads them to see what went into your sacks. Hiding them with SkyHanni or a chat filter is fine.
 - Not counted: items from menus (Bazaar, trades, storage), supercrafting, the Bazaar, corpse loot, Crystal Nucleus bundles, Metal Detector finds, your stash, items you drop and pick back up, and powder refunds.
-- Treasure chests you find while mining do count. So do gemstones from mobs and fishing, because Hypixel's messages don't say where those came from.
+- Treasure chests you find while mining do count. So does anything on the list you get from mobs or fishing, because Hypixel's messages don't say where those came from.
 - If a number looks wrong, `/ofa tracker debug` shows every amount it counts and where it came from.
 
 ### Mining goals
@@ -101,13 +103,13 @@ One For All backs up your SkyBlock mods' settings files once each game and keeps
 | `/ofa goal <item> clear` | Removes a goal |
 | `/ofa goal <item> restart` | Starts a goal's progress from zero |
 
-Items for goals: `mithril`, `titanium`, `diamond`, `gold`, `iron`, `coal`, `lapis`, `redstone`, `emerald`, `ruby`, `amethyst`, `jade`, `sapphire`, `amber`, `topaz`, `jasper`, `opal`, `aquamarine`, `citrine`, `onyx`, `peridot`, `mithril_powder`, `gemstone_powder`, `glacite_powder`. Tab completes them.
+Items for goals: `mithril`, `titanium`, `diamond`, `gold`, `iron`, `coal`, `lapis`, `redstone`, `emerald`, `copper`, `quartz`, `umber`, `tungsten`, `glacite`, `sulphur`, `obsidian`, `glowstone`, `red_sand`, `sand`, `mycelium`, `netherrack`, `end_stone`, `gravel`, `flint`, `ice`, `snowball`, `hard_stone`, `cobblestone`, `stone`, `ruby`, `amethyst`, `jade`, `sapphire`, `amber`, `topaz`, `jasper`, `opal`, `aquamarine`, `citrine`, `onyx`, `peridot`, `mithril_powder`, `gemstone_powder`, `glacite_powder`. Tab completes them.
 
 ## Status
 
 The floating island menu is new in 1.1.0. It's been through automated tests in the game on 26.2 and 26.3 with the real mods installed, but not a real session on Hypixel yet.
 
-Everything before that was tested in-game on Hypixel with the Skyblocker modpack for 26.2 (Skyblocker, SkyHanni, Feesh, SkyOcean, SBO) plus Butcher and Odin. The 26.3 version is newer and has only been through automated tests in the game, not a real session on Hypixel. The Mining Tracker's counting was reworked in 1.0.0, and gemstones are new in 1.2.1 and haven't been checked against a real mining session yet. If a number looks off, `/ofa tracker debug` shows where each count came from, and an issue with that output helps a lot.
+Everything before that was tested in-game on Hypixel with the Skyblocker modpack for 26.2 (Skyblocker, SkyHanni, Feesh, SkyOcean, SBO) plus Butcher and Odin. The 26.3 version is newer and has only been through automated tests in the game, not a real session on Hypixel. The Mining Tracker's counting was reworked in 1.0.0, and gemstones and blocks are new in 1.3.0 and haven't been checked against a real mining session yet. If a number looks off, `/ofa tracker debug` shows where each count came from, and an issue with that output helps a lot.
 
 Some things to know:
 

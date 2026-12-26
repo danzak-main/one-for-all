@@ -126,6 +126,67 @@ public final class TrackerTest {
 		}
 		check(java.util.Arrays.stream(Resource.values()).filter(x -> x.gemstone).count() == 12, "all 12 of them");
 
+		System.out.println("Blocks and other ores:");
+		Object[][] kinds = {
+				{Resource.COPPER, "Copper Ingot", 1, "Raw Copper", 1, "Enchanted Copper Ingot", 160, "Enchanted Copper Block", 25_600},
+				{Resource.IRON, "Raw Iron", 1, "Iron Ore", 1}, {Resource.GOLD, "Raw Gold", 1, "Gold Ore", 1},
+				{Resource.QUARTZ, "Nether Quartz", 1, "Enchanted Nether Quartz", 160, "Enchanted Quartz Block", 25_600},
+				{Resource.UMBER, "Umber", 1, "Enchanted Umber", 160}, {Resource.TUNGSTEN, "Tungsten", 1, "Enchanted Tungsten", 160},
+				{Resource.GLACITE, "Glacite", 1, "Enchanted Glacite", 160}, {Resource.SULPHUR, "Sulphur", 1, "Enchanted Sulphur", 160, "Enchanted Sulphur Cube", 25_600},
+				{Resource.OBSIDIAN, "Obsidian", 1, "Enchanted Obsidian", 160},
+				{Resource.GLOWSTONE, "Glowstone Dust", 1, "Glowstone", 4, "Enchanted Glowstone Dust", 160, "Enchanted Glowstone", 25_600},
+				{Resource.RED_SAND, "Red Sand", 1, "Enchanted Red Sand", 160, "Enchanted Red Sand Cube", 25_600}, {Resource.SAND, "Sand", 1, "Enchanted Sand", 160},
+				{Resource.MYCELIUM, "Mycelium", 1, "Enchanted Mycelium", 160, "Enchanted Mycelium Cube", 25_600},
+				{Resource.NETHERRACK, "Netherrack", 1, "Enchanted Netherrack", 160}, {Resource.END_STONE, "End Stone", 1, "Enchanted End Stone", 160},
+				{Resource.GRAVEL, "Gravel", 1}, {Resource.FLINT, "Flint", 1, "Enchanted Flint", 160},
+				{Resource.ICE, "Ice", 1, "Packed Ice", 9, "Enchanted Ice", 160, "Enchanted Packed Ice", 25_600},
+				{Resource.SNOW, "Snowball", 1, "Snow Block", 4, "Enchanted Snow Block", 640},
+				{Resource.HARD_STONE, "Hard Stone", 1, "Enchanted Hard Stone", 576, "Concentrated Stone", 331_776},
+				{Resource.COBBLESTONE, "Cobblestone", 1, "Enchanted Cobblestone", 160}, {Resource.STONE, "Stone", 1}};
+		java.util.Set<Resource> tested = java.util.EnumSet.noneOf(Resource.class);
+		for (Object[] k : kinds) {
+			t = new MiningTrackerAccess().make();
+			StringBuilder hover = new StringBuilder("Added items:");
+			long want = 0;
+			for (int i = 1; i < k.length; i += 2) {
+				hover.append("\n  +3 ").append(k[i]).append(" (Mining Sack)");
+				want += 3L * (Integer) k[i + 1];
+			}
+			t.onSackAdded(hover.toString(), t0);
+			check(t.total((Resource) k[0]) == want && t.mined().size() == 1, k[0] + ", every size: " + t.total((Resource) k[0]) + " of " + want);
+			tested.add((Resource) k[0]);
+		}
+		check(java.util.Arrays.stream(Resource.values()).filter(x -> x.block).allMatch(tested::contains), "no block left out of this test");
+
+		t = new MiningTrackerAccess().make();
+		t.onSackHovers(List.of("Added items:\n  +1,000 Hard Stone (Mining Sack)\n  +2 Enchanted Hard Stone (Mining Sack)", "Removed items:\n  -1,152 Hard Stone (Mining Sack)"), t0);
+		check(t.total(Resource.HARD_STONE) == 1_000, "compacted Hard Stone, 576 at a time, isn't counted again: " + t.total(Resource.HARD_STONE));
+		t.onSackHovers(List.of("Added items:\n  +40 Obsidian (Mining Sack)\n  +5 Sand (Mining Sack)\n  +7 Red Sand (Mining Sack)\n  +1 Enchanted Obsidian (Mining Sack)", "Removed items:\n  -160 Obsidian (Mining Sack)"), t0 + 1_000);
+		check(t.total(Resource.OBSIDIAN) == 40 && t.total(Resource.SAND) == 5 && t.total(Resource.RED_SAND) == 7, "Sand and Red Sand stay apart, compacted Obsidian isn't counted again");
+		t.onChat("[Bazaar] Bought 640x Obsidian for 12,000 coins!", t0 + 40_000);
+		t.onSackAdded("Added items:\n  +650 Obsidian (Mining Sack)", t0 + 41_000);
+		check(t.total(Resource.OBSIDIAN) == 50, "bought Obsidian isn't mined: " + t.total(Resource.OBSIDIAN));
+
+		t = new MiningTrackerAccess().make();
+		t.onInventory(Map.of("OBSIDIAN", 10), false, false, t0);
+		t.onInventory(Map.of("OBSIDIAN", 14, "SAND:1", 3, "RAW_IRON", 6), false, false, t0 + 1_000);
+		check(t.total(Resource.OBSIDIAN) == 4 && t.total(Resource.RED_SAND) == 3 && t.total(Resource.IRON) == 6, "blocks and raw ore landing in the inventory: " + t.mined());
+		t.onInventory(Map.of("OBSIDIAN", 4, "SAND:1", 3, "RAW_IRON", 6), false, false, t0 + 2_000);
+		t.onInventory(Map.of("OBSIDIAN", 14, "SAND:1", 3, "RAW_IRON", 6), false, false, t0 + 20_000);
+		check(t.total(Resource.OBSIDIAN) == 4, "placing blocks and breaking them again isn't mining: " + t.total(Resource.OBSIDIAN));
+		t.onInventory(Map.of("OBSIDIAN", 14, "SAND:1", 3, "RAW_IRON", 6), true, false, t0 + 21_000);
+		t.onInventory(Map.of("OBSIDIAN", 14, "SAND:1", 3, "IRON_INGOT", 6), true, false, t0 + 22_000);
+		check(t.total(Resource.IRON) == 6, "smelting raw iron doesn't count it twice: " + t.total(Resource.IRON));
+
+		System.out.println("Where the box shows:");
+		t = new MiningTrackerAccess().make();
+		t.onSackAdded("Added items:\n  +5 Glowstone Dust (Nether Sack)", t0);
+		check(!t.minedHere(t0 + 1_000), "drops without breaking a block don't bring up the box");
+		t.onDig(t0 + 2_000);
+		check(t.minedHere(t0 + 3_000) && !t.minedHere(t0 + 700_000), "breaking blocks does, for ten minutes");
+		t.resetBaselines(t0 + 4_000);
+		check(!t.minedHere(t0 + 5_000), "and not after you leave");
+
 		System.out.println("Pristine:");
 		t = new MiningTrackerAccess().make();
 		t.onChat("PRISTINE! You found " + ruby + "Flawed Ruby Gemstone x20!", t0);
@@ -355,6 +416,8 @@ public final class TrackerTest {
 		System.out.println("Goals:");
 		check(Goals.parse("100k") == 100_000 && Goals.parse("1.5m") == 1_500_000 && Goals.parse("25,000") == 25_000
 				&& Goals.parse("2B") == 2_000_000_000L && Goals.parse(" 750 ") == 750, "amounts: 100k, 1.5m, 25,000, 2B, 750");
+		check(Goals.resource("red_sand") == Resource.RED_SAND && Goals.resource("Obsidian") == Resource.OBSIDIAN && Goals.resource("snowball") == Resource.SNOW
+				&& Goals.resource("hard stone") == Resource.HARD_STONE, "goal names for blocks");
 		check(Goals.parse("") == 0 && Goals.parse(null) == 0, "empty means no goal");
 		check(Goals.parse("abc") == -1 && Goals.parse("-5") == -1 && Goals.parse("1.2.3k") == -1 && Goals.parse("k") == -1, "nonsense is refused");
 		check(Goals.resource("mithril_powder") == Resource.MITHRIL_POWDER && Goals.resource("Gemstone Powder") == Resource.GEMSTONE_POWDER

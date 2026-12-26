@@ -1,14 +1,24 @@
 # Changelog
 
-## 1.2.1
+## 1.3.0
+
+**The Mining Tracker counts blocks and every other ore.** Everything in Hypixel's Mining collections is in now:
+
+- Obsidian, Red Sand, Sand, Glowstone, Mycelium, Netherrack, End Stone, Gravel, Ice, Hard Stone and Cobblestone, plus Flint, Snowballs and Stone.
+- Quartz, Copper, Umber, Tungsten, Glacite and Sulphur.
+- Goals work for all of them, like `/ofa goal obsidian 50k`. Hide the ones you don't care about under "Shown blocks".
+
+**Fixed for Hypixel's December mining update:**
+
+- Raw Iron and Raw Gold count as Iron and Gold. Ores drop those now if you don't have a Smelting Talisman, and the tracker missed them.
+- The box shows up in the Golemforge, which used to be the Gold Mine.
+- It also shows up anywhere else you mine, like the Crimson Isle and The End. It was supposed to already, but didn't.
 
 **Search looks at everything now.** It already searched the text on each card, but not the descriptions of the options inside. Now it does both.
 
 - The card shows the line that matched, and which option it belongs to, with your word picked out in gold.
 - Opening a result goes straight to the option that matched.
 - Whole words come first, so searching "rat" doesn't start with "Duration".
-
-It also has everything from 1.2.0, which was never released on its own:
 
 **The Mining Tracker counts gemstones.** All 12 of them: Ruby, Amethyst, Jade, Sapphire, Amber, Topaz, Jasper, Opal, Aquamarine, Citrine, Onyx and Peridot, each with its own rate per hour. Only the ones you've mined show up in the box, and you can hide any of them.
 

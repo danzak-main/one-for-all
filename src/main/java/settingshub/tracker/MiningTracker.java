@@ -14,7 +14,8 @@ import java.util.regex.Pattern;
 
 /**
  * Counts what you mine this session: ores (by their base item, so an Enchanted Diamond counts as
- * 160 Diamonds), gemstones (in Rough ones, so a Flawed counts as 80) and powder.
+ * 160 Diamonds), other blocks like Obsidian and Red Sand, gemstones (in Rough ones, so a Flawed
+ * counts as 80) and powder.
  *
  * Where the numbers come from:
  * <ul>
@@ -44,6 +45,26 @@ public final class MiningTracker {
 		LAPIS("Lapis", "lapis_lazuli", 0xFF4A6FE0, false),
 		REDSTONE("Redstone", "redstone", 0xFFE0453A, false),
 		EMERALD("Emerald", "emerald", 0xFF3FD46A, false),
+		COPPER("Copper", "copper_ingot", 0xFFE08A5B, false),
+		QUARTZ("Quartz", "quartz", 0xFFEDE6DE, false),
+		UMBER("Umber", "brown_terracotta", 0xFFC27A4A, false),
+		TUNGSTEN("Tungsten", "clay", 0xFFA9B4C4, false),
+		GLACITE("Glacite", "packed_ice", 0xFF9CC8FF, false),
+		SULPHUR("Sulphur", "glowstone_dust", 0xFFE6E04A, false),
+		OBSIDIAN("Obsidian", "obsidian", Kind.BLOCK, 0xFF9A7BC8),
+		GLOWSTONE("Glowstone", "glowstone", Kind.BLOCK, 0xFFF5C76A),
+		RED_SAND("Red Sand", "red_sand", Kind.BLOCK, 0xFFD9793A),
+		SAND("Sand", "sand", Kind.BLOCK, 0xFFE5D9A5),
+		MYCELIUM("Mycelium", "mycelium", Kind.BLOCK, 0xFFA892A8),
+		NETHERRACK("Netherrack", "netherrack", Kind.BLOCK, 0xFFC05A5A),
+		END_STONE("End Stone", "end_stone", Kind.BLOCK, 0xFFE6E8AC),
+		GRAVEL("Gravel", "gravel", Kind.BLOCK, 0xFFA8A09C),
+		FLINT("Flint", "flint", Kind.BLOCK, 0xFF8E8E8E),
+		ICE("Ice", "ice", Kind.BLOCK, 0xFFA6C8FA),
+		SNOW("Snowball", "snowball", Kind.BLOCK, 0xFFF4FAFA),
+		HARD_STONE("Hard Stone", "stone", Kind.BLOCK, 0xFFB0B0B0),
+		COBBLESTONE("Cobblestone", "cobblestone", Kind.BLOCK, 0xFF9C9C9C),
+		STONE("Stone", "smooth_stone", Kind.BLOCK, 0xFFBDBDBD),
 		RUBY("Ruby", "red_stained_glass", 0xFFE8465A),
 		AMETHYST("Amethyst", "purple_stained_glass", 0xFFB26BE8),
 		JADE("Jade", "lime_stained_glass", 0xFF6FDB4F),
@@ -62,25 +83,28 @@ public final class MiningTracker {
 
 		public final String label, icon;
 		public final int color;
-		public final boolean powder, gemstone;
+		public final boolean powder, gemstone, block;
 
 		Resource(String label, String icon, int color, boolean powder) {
-			this(label, icon, color, powder, false);
+			this(label, icon, powder ? Kind.POWDER : Kind.ORE, color);
 		}
 
 		/** A gemstone, with the glass its blocks are made of as the icon. */
 		Resource(String label, String icon, int color) {
-			this(label, icon, color, false, true);
+			this(label, icon, Kind.GEMSTONE, color);
 		}
 
-		Resource(String label, String icon, int color, boolean powder, boolean gemstone) {
+		Resource(String label, String icon, Kind kind, int color) {
 			this.label = label;
 			this.icon = icon;
 			this.color = color;
-			this.powder = powder;
-			this.gemstone = gemstone;
+			this.powder = kind == Kind.POWDER;
+			this.gemstone = kind == Kind.GEMSTONE;
+			this.block = kind == Kind.BLOCK;
 		}
 	}
+
+	private enum Kind { ORE, BLOCK, GEMSTONE, POWDER }
 
 	/** One item that is (part of) a resource, and how many base items it's worth. */
 	record Unit(Resource resource, long weight) {}
@@ -111,6 +135,39 @@ public final class MiningTracker {
 		put(Resource.LAPIS, 1, "INK_SACK-4", "Lapis Lazuli");
 		ore(Resource.REDSTONE, "REDSTONE", "Redstone|Redstone Dust", "ENCHANTED_REDSTONE", "Enchanted Redstone|Enchanted Redstone Dust", "ENCHANTED_REDSTONE_BLOCK", "Enchanted Redstone Block");
 		ore(Resource.EMERALD, "EMERALD", "Emerald", "ENCHANTED_EMERALD", "Enchanted Emerald", "ENCHANTED_EMERALD_BLOCK", "Enchanted Emerald Block");
+		ore(Resource.COPPER, "COPPER_INGOT", "Copper Ingot", "ENCHANTED_COPPER_INGOT", "Enchanted Copper Ingot", "ENCHANTED_COPPER_BLOCK", "Enchanted Copper Block");
+		// What these ores drop without a Smelting Talisman, or with Silk Touch
+		for (Resource r : List.of(Resource.IRON, Resource.GOLD, Resource.COPPER)) {
+			put(r, 1, "RAW_" + r.name(), "Raw " + r.label);
+			put(r, 1, r.name() + "_ORE", r.label + " Ore");
+		}
+		ore(Resource.QUARTZ, "QUARTZ", "Nether Quartz", "ENCHANTED_QUARTZ", "Enchanted Nether Quartz|Enchanted Quartz", "ENCHANTED_QUARTZ_BLOCK", "Enchanted Quartz Block");
+		ore(Resource.UMBER, "UMBER", "Umber", "ENCHANTED_UMBER", "Enchanted Umber", null, null);
+		ore(Resource.TUNGSTEN, "TUNGSTEN", "Tungsten", "ENCHANTED_TUNGSTEN", "Enchanted Tungsten", null, null);
+		ore(Resource.GLACITE, "GLACITE", "Glacite", "ENCHANTED_GLACITE", "Enchanted Glacite", null, null);
+		ore(Resource.SULPHUR, "SULPHUR_ORE", "Sulphur", "ENCHANTED_SULPHUR", "Enchanted Sulphur", "ENCHANTED_SULPHUR_CUBE", "Enchanted Sulphur Cube");
+		ore(Resource.OBSIDIAN, "OBSIDIAN", "Obsidian", "ENCHANTED_OBSIDIAN", "Enchanted Obsidian", null, null);
+		ore(Resource.GLOWSTONE, "GLOWSTONE_DUST", "Glowstone Dust", "ENCHANTED_GLOWSTONE_DUST", "Enchanted Glowstone Dust", "ENCHANTED_GLOWSTONE", "Enchanted Glowstone");
+		put(Resource.GLOWSTONE, 4, "GLOWSTONE", "Glowstone");
+		ore(Resource.RED_SAND, "SAND:1", "Red Sand", "ENCHANTED_RED_SAND", "Enchanted Red Sand", "ENCHANTED_RED_SAND_CUBE", "Enchanted Red Sand Cube");
+		put(Resource.RED_SAND, 1, "SAND-1", "Red Sand");
+		ore(Resource.SAND, "SAND", "Sand", "ENCHANTED_SAND", "Enchanted Sand", null, null);
+		ore(Resource.MYCELIUM, "MYCEL", "Mycelium", "ENCHANTED_MYCELIUM", "Enchanted Mycelium", "ENCHANTED_MYCELIUM_CUBE", "Enchanted Mycelium Cube");
+		ore(Resource.NETHERRACK, "NETHERRACK", "Netherrack", "ENCHANTED_NETHERRACK", "Enchanted Netherrack", null, null);
+		ore(Resource.END_STONE, "ENDER_STONE", "End Stone", "ENCHANTED_ENDSTONE", "Enchanted End Stone", null, null);
+		put(Resource.GRAVEL, 1, "GRAVEL", "Gravel");
+		ore(Resource.FLINT, "FLINT", "Flint", "ENCHANTED_FLINT", "Enchanted Flint", null, null);
+		ore(Resource.ICE, "ICE", "Ice", "ENCHANTED_ICE", "Enchanted Ice", "ENCHANTED_PACKED_ICE", "Enchanted Packed Ice");
+		put(Resource.ICE, 9, "PACKED_ICE", "Packed Ice");
+		put(Resource.SNOW, 1, "SNOW_BALL", "Snowball");
+		put(Resource.SNOW, 4, "SNOW_BLOCK", "Snow Block");
+		put(Resource.SNOW, 640, "ENCHANTED_SNOW_BLOCK", "Enchanted Snow Block");
+		// The odd one out: 576 of each instead of 160
+		put(Resource.HARD_STONE, 1, "HARD_STONE", "Hard Stone");
+		put(Resource.HARD_STONE, 576, "ENCHANTED_HARD_STONE", "Enchanted Hard Stone");
+		put(Resource.HARD_STONE, 576 * 576, "CONCENTRATED_STONE", "Concentrated Stone");
+		ore(Resource.COBBLESTONE, "COBBLESTONE", "Cobblestone", "ENCHANTED_COBBLESTONE", "Enchanted Cobblestone", null, null);
+		put(Resource.STONE, 1, "STONE", "Stone");
 	}
 
 	/** 80 Rough make a Flawed, 80 Flawed a Fine, 80 Fine a Flawless. Perfect ones only come from the Forge. */
@@ -146,6 +203,7 @@ public final class MiningTracker {
 
 	/** Stop counting time this long after the last gain. */
 	static final long IDLE_MS = 60_000;
+	static final long RECENT_MS = 600_000;
 	/** Withdrawn-from-sacks amounts wait this long to be matched by an inventory gain. */
 	static final long WITHDRAW_MS = 5_000;
 	/** Items taken out of the inventory in a sack menu wait this long for the sack message. */
@@ -215,6 +273,8 @@ public final class MiningTracker {
 	private Consumer<String> debug;
 
 	private long activeMs, lastGainAt, lastTickAt;
+	/** The last time you were breaking a block in this world, 0 if you haven't yet. */
+	private long dugAt;
 	private BiConsumer<Resource, Long> onGain;
 
 	/** Told what was counted and why, one line each, for "/ofa tracker debug". Null turns it off. */
@@ -491,7 +551,18 @@ public final class MiningTracker {
 		powderLast.clear();
 		withdrawn.clear();
 		lost.clear();
+		dugAt = 0;
 		settle(now);
+	}
+
+	/** You're breaking a block right now. */
+	public void onDig(long now) {
+		dugAt = now;
+	}
+
+	/** Both broke blocks in this world and got something from it in the last ten minutes. */
+	public boolean minedHere(long now) {
+		return recent(now) && dugAt != 0 && now - dugAt < RECENT_MS;
 	}
 
 	/** Watch the inventory without counting it for a few seconds. */
@@ -564,7 +635,7 @@ public final class MiningTracker {
 
 	/** Something came in within the last ten minutes. */
 	public boolean recent(long now) {
-		return lastGainAt != 0 && now - lastGainAt < 600_000;
+		return lastGainAt != 0 && now - lastGainAt < RECENT_MS;
 	}
 
 	/** What has a count, in display order. */

@@ -15,6 +15,7 @@ import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.fabricmc.fabric.api.event.client.player.ClientPlayerBlockBreakEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -76,6 +77,8 @@ public final class TrackerHooks {
 				Hub.LOG.debug("[One For All] tracker couldn't read a hidden chat message", e);
 			}
 		});
+		// Blocks that break in one hit never count as "being broken"
+		ClientPlayerBlockBreakEvents.AFTER.register((level, player, pos, state) -> MiningTracker.INSTANCE.onDig(System.currentTimeMillis()));
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			try {
 				tick(mc);
@@ -145,6 +148,8 @@ public final class TrackerHooks {
 		boolean menu = screen instanceof AbstractContainerScreen<?>;
 		boolean sackMenu = menu && strip(screen.getTitle().getString()).toLowerCase(Locale.ROOT).contains("sack");
 		t.onInventory(inventory(mc.player.getInventory()), menu, sackMenu, now);
+
+		if (mc.gameMode != null && mc.gameMode.isDestroying()) t.onDig(now);
 
 		if (++ticks % 10 == 0) {
 			readScoreboard(mc.level.getScoreboard(), now);
@@ -226,8 +231,8 @@ public final class TrackerHooks {
 	static boolean miningArea(String area) {
 		if (area == null) return false;
 		String a = area.toLowerCase(Locale.ROOT);
-		return a.contains("dwarven") || a.contains("crystal hollows") || a.contains("mineshaft") || a.contains("gold mine")
-				|| a.contains("deep caverns") || a.contains("glacite");
+		return a.contains("dwarven") || a.contains("crystal hollows") || a.contains("mineshaft") || a.contains("golemforge")
+				|| a.contains("gold mine") || a.contains("deep caverns") || a.contains("glacite");
 	}
 
 	// ---- drawing ------------------------------------------------------------------------------
@@ -239,7 +244,7 @@ public final class TrackerHooks {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null) return;
 		long now = System.currentTimeMillis();
-		boolean show = miningArea(area) || (area == null || !c.onlyInMiningAreas) && t.recent(now);
+		boolean show = miningArea(area) || t.minedHere(now) || (area == null || !c.onlyInMiningAreas) && t.recent(now);
 		if (!show) return;
 		if (draw == null) draw = new GuiDraw(mc.font);
 		GuiDraw d = draw.frame(g);

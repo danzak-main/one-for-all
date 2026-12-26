@@ -169,14 +169,19 @@ public final class Goals {
 		if (name == null) return null;
 		String n = name.trim().toLowerCase(Locale.ROOT).replace(' ', '_').replace('-', '_');
 		for (Resource r : Resource.values()) {
-			if (r.name().toLowerCase(Locale.ROOT).equals(n)) return r;
+			if (r.name().toLowerCase(Locale.ROOT).equals(n) || r.label.toLowerCase(Locale.ROOT).replace(' ', '_').equals(n)) return r;
 		}
 		return null;
 	}
 
+	/** What to type for it in "/ofa goal". */
+	public static String commandName(Resource r) {
+		return r == Resource.SNOW ? "snowball" : r.name().toLowerCase(Locale.ROOT);
+	}
+
 	public static List<String> names() {
 		List<String> out = new ArrayList<>();
-		for (Resource r : Resource.values()) out.add(r.name().toLowerCase(Locale.ROOT));
+		for (Resource r : Resource.values()) out.add(commandName(r));
 		return out;
 	}
 }

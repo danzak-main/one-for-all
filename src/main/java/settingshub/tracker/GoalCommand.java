@@ -25,7 +25,7 @@ public final class GoalCommand {
 	/** "/ofa goal <item> <amount | clear | restart>". */
 	public static String run(TrackerConfig c, MiningTracker t, String item, String amount) {
 		Resource r = Goals.resource(item);
-		if (r == null) return TAG + "§cNo item called \"" + item + "\".§r Try one of: " + String.join(", ", Goals.names());
+		if (r == null) return TAG + "§cNo item called \"" + item + "\".§r Type §e/ofa goal §rand press Tab to see them all.";
 		String a = amount == null ? "" : amount.trim().toLowerCase(java.util.Locale.ROOT);
 		switch (a) {
 			case "clear", "off", "none", "remove" -> {
