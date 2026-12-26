@@ -1,6 +1,14 @@
 # Changelog
 
-## 1.2.0
+## 1.2.1
+
+**Search looks at everything now.** It already searched the text on each card, but not the descriptions of the options inside. Now it does both.
+
+- The card shows the line that matched, and which option it belongs to, with your word picked out in gold.
+- Opening a result goes straight to the option that matched.
+- Whole words come first, so searching "rat" doesn't start with "Duration".
+
+It also has everything from 1.2.0, which was never released on its own:
 
 **The Mining Tracker counts gemstones.** All 12 of them: Ruby, Amethyst, Jade, Sapphire, Amber, Topaz, Jasper, Opal, Aquamarine, Citrine, Onyx and Peridot, each with its own rate per hour. Only the ones you've mined show up in the box, and you can hide any of them.
 

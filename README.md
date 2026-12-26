@@ -28,7 +28,7 @@ Other mods that use YACL or ResourcefulConfig usually show up too. You don't nee
 ## The menu
 
 - **Islands.** Click a card with a small island button in its corner and its options pop out beside the menu. Drag an island by its top to move it, open as many as you like, and close them with the X, Esc or "Close all". They stay open while you look through other categories.
-- **Search** across every mod at once. Just start typing.
+- **Search** across every mod at once, names and descriptions. Just start typing.
 - **One switch per feature.** If two mods do the same thing (Croesus helpers, waypoints, timers), they share one card, and its island asks which mod should run it. The other one gets switched off.
 - **Sorted by what it's for**, in 19 categories, not by mod.
 - **Opens the mod's own menu** for anything One For All can't edit itself (colours, keybinds, HUD positions), then brings you back to where you were.
@@ -107,7 +107,7 @@ Items for goals: `mithril`, `titanium`, `diamond`, `gold`, `iron`, `coal`, `lapi
 
 The floating island menu is new in 1.1.0. It's been through automated tests in the game on 26.2 and 26.3 with the real mods installed, but not a real session on Hypixel yet.
 
-Everything before that was tested in-game on Hypixel with the Skyblocker modpack for 26.2 (Skyblocker, SkyHanni, Feesh, SkyOcean, SBO) plus Butcher and Odin. The 26.3 version is newer and has only been through automated tests in the game, not a real session on Hypixel. The Mining Tracker's counting was reworked in 1.0.0, and gemstones are new in 1.2.0 and haven't been checked against a real mining session yet. If a number looks off, `/ofa tracker debug` shows where each count came from, and an issue with that output helps a lot.
+Everything before that was tested in-game on Hypixel with the Skyblocker modpack for 26.2 (Skyblocker, SkyHanni, Feesh, SkyOcean, SBO) plus Butcher and Odin. The 26.3 version is newer and has only been through automated tests in the game, not a real session on Hypixel. The Mining Tracker's counting was reworked in 1.0.0, and gemstones are new in 1.2.1 and haven't been checked against a real mining session yet. If a number looks off, `/ofa tracker debug` shows where each count came from, and an issue with that output helps a lot.
 
 Some things to know:
 

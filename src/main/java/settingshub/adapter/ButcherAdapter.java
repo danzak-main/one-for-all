@@ -103,6 +103,7 @@ public final class ButcherAdapter implements Adapter {
 		}
 		entry.settings.addAll(loose);
 
+		for (Setting s : entry.settings) s.placeholder = NOTE.equals(s.description);
 		entry.setSaver(() -> Reflect.call(config, "save"));
 		entry.setOpener(ModMenuBridge.plainOpener(entry.id));
 	}

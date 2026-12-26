@@ -127,6 +127,12 @@ public final class PreviewMain {
 
 		view.setSearch("waypoint");
 		shot(jar, view, w, h, -50, -50, new File(outDir, "5-search.png"));
+		for (String q : new String[] {"lobby", "rat", "coins"}) {
+			view.setSearch(q);
+			if (q.equals("coins")) view.open(find(lib, "Money per Hour"));
+			shot(jar, view, w, h, -50, -50, new File(outDir, "check-search-" + q + ".png"));
+			view.closeIslands();
+		}
 		view.setSearch("");
 
 		// ---- everything else, at the sizes people really have ----

@@ -58,10 +58,16 @@ public final class Impl {
 	}
 
 	String searchText() {
-		StringBuilder text = new StringBuilder(title).append('\n').append(description).append('\n').append(where())
+		StringBuilder text = new StringBuilder(title).append('\n').append(searchableDescription()).append('\n').append(where())
 				.append('\n').append(mod.name);
-		for (Setting option : options) text.append('\n').append(option.name);
+		for (Setting option : options) text.append('\n').append(option.name).append('\n').append(option.searchableDescription());
 		return text.toString().toLowerCase(Locale.ROOT);
+	}
+
+	/** Its description, or nothing when that's a stand-in One For All wrote itself. */
+	String searchableDescription() {
+		for (Setting s : settings()) if (s.placeholder && s.description.equals(description)) return "";
+		return description;
 	}
 
 	@Override

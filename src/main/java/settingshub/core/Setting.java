@@ -74,6 +74,8 @@ public final class Setting {
 
 	/** Set when the mod itself has this setting locked (unavailable in YACL, blocked in SkyHanni). */
 	public boolean readOnly;
+	/** The description is a stand-in because the mod has none, so searching shouldn't look at it. */
+	public boolean placeholder;
 	/** The last thing that went wrong on this row, shown in its tooltip. */
 	public String error;
 
@@ -250,6 +252,10 @@ public final class Setting {
 
 	public void runAction() {
 		write(action);
+	}
+
+	String searchableDescription() {
+		return placeholder ? "" : description;
 	}
 
 	public boolean matches(String[] terms) {

@@ -134,15 +134,6 @@ public final class Feature {
 		return true;
 	}
 
-	/** Lower is a better search match: title hits first. */
-	public int rank(String query) {
-		String lower = title.toLowerCase(Locale.ROOT);
-		if (lower.equals(query)) return 0;
-		if (lower.startsWith(query)) return 1;
-		if (lower.contains(query)) return 2;
-		return 3;
-	}
-
 	@Override
 	public String toString() {
 		return title + " " + impls;

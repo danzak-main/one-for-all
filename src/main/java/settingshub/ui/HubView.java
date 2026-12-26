@@ -15,6 +15,7 @@ import settingshub.core.Impl;
 import settingshub.core.Library;
 import settingshub.core.ModEntry;
 import settingshub.core.Prefs;
+import settingshub.core.Search;
 import settingshub.core.Setting;
 import settingshub.core.Topic;
 import settingshub.core.Topics;
@@ -132,6 +133,8 @@ public final class HubView {
 		float drop = 14;
 		/** The option last under the mouse, explained at the bottom. */
 		Setting hot;
+		/** An option to scroll to once it's drawn. */
+		Setting goTo;
 
 		Island(Feature feature) {
 			this.feature = feature;
@@ -193,7 +196,12 @@ public final class HubView {
 			raise(island);
 			return;
 		}
-		islands.add(new Island(feature));
+		Island opened = new Island(feature);
+		// Opened from a search result: go straight to the option that matched
+		if (searching()) lib().search(search.text(), modFilter);
+		Search.Match match = searching() ? lib().match(feature) : null;
+		if (match != null) opened.hot = opened.goTo = match.option();
+		islands.add(opened);
 		reveal = feature;
 	}
 
@@ -826,6 +834,7 @@ public final class HubView {
 		int nameW = edge - 4 - (x + pad);
 		String name = fit(d, f.title, nameW);
 		d.text(name, x + pad, titleY, f.hasToggle() && !on ? 0xFFE2E2EA : 0xFFFFFFFF, false, true);
+		markFound(d, name, x + pad, titleY, true);
 
 		// Bottom right: the island button, or the setting's own control when it has nothing else
 		int descRight = right;
@@ -841,9 +850,12 @@ public final class HubView {
 			descRight = control(d, f.single(), right, by + 8, Math.min(100, w / 2), t) - 5;
 		}
 		int descY = titleY + (compact ? 12 : 14);
-		List<String> lines = lines(d, text, descRight - (x + pad), 2);
+		Search.Match match = searching() && !clash ? lib().match(f) : null;
+		List<String> lines = match != null && match.text() != null ? found(d, match, descRight - (x + pad))
+				: lines(d, text, descRight - (x + pad), 2);
 		for (String line : lines) {
 			d.text(line, x + pad, descY, clash ? 0xFFFFB3A8 : 0xFFC4C4D0, false, false);
+			markFound(d, line, x + pad, descY, false);
 			descY += 10;
 		}
 
@@ -851,9 +863,47 @@ public final class HubView {
 		tip.add(f.title);
 		String full = describe(f);
 		if (!full.isEmpty() && (lines.isEmpty() || !String.join(" ", lines).equals(full.trim()))) tip.add(full);
+		if (match != null && match.option() != null) tip.add(match.text());
 		for (Impl impl : f.impls) tip.add(impl.mod.name + (impl.where().isEmpty() ? "" : ": " + impl.where()));
 		if (Prefs.isMoved(f)) tip.add("You moved this here.");
 		tip.add("Right-click to move it or open it in its mod.");
+	}
+
+	/** The text a search result matched on, cut so the match itself is in view. */
+	private List<String> found(Draw d, Search.Match match, int room) {
+		String[] terms = Search.terms(search.text());
+		String text = match.text().replace('\n', ' ');
+		List<String> uncut = lines(d, text, room, 2), lines = uncut;
+		if (hasTerm(String.join("\n", lines), terms) || !hasTerm(text, terms)) return lines;
+		// It's past the end of the card: skip words from the front, but keep the option's name
+		String front = match.option() != null && text.startsWith(match.option().name + ": ") ? match.option().name + ": " : "";
+		String rest = text.substring(front.length());
+		while (true) {
+			int space = rest.indexOf(' ');
+			if (space < 0) return uncut;
+			rest = rest.substring(space + 1);
+			lines = lines(d, front + "..." + rest, room, 2);
+			if (hasTerm(String.join("\n", lines), terms)) return lines;
+		}
+	}
+
+	private static boolean hasTerm(String text, String[] terms) {
+		String lower = text.toLowerCase(java.util.Locale.ROOT);
+		for (String term : terms) if (lower.contains(term)) return true;
+		return false;
+	}
+
+	/** Picks out the words you searched for in a line that was just drawn. */
+	private void markFound(Draw d, String line, int x, int y, boolean shadow) {
+		if (!searching()) return;
+		for (String term : Search.terms(search.text())) {
+			if (term.length() < 2) continue;
+			for (int i = 0; i + term.length() <= line.length(); i++) {
+				if (!line.regionMatches(true, i, term, 0, term.length())) continue;
+				d.text(line.substring(i, i + term.length()), x + d.width(line.substring(0, i), false), y, GOLD_BRIGHT, false, shadow);
+				i += term.length() - 1;
+			}
+		}
 	}
 
 	private static String blurb(Feature f) {
@@ -1039,6 +1089,14 @@ public final class HubView {
 		island.listY = top;
 		island.listH = viewH;
 		island.contentH = content;
+		if (island.goTo != null) {
+			int at = 4;
+			for (Row row : rows) {
+				if (row.setting == island.goTo) island.scroll = at - Math.max(0, (viewH - row.h) / 2.0);
+				at += row.h;
+			}
+			island.goTo = null;
+		}
 		island.scroll = clamp(island.scroll, 0, Math.max(0, content - viewH));
 		boolean scrolls = content > viewH;
 		clip(d, x, top, x + w, top + viewH);
@@ -1086,6 +1144,7 @@ public final class HubView {
 				int ty = mid - 4 - (row.lines.size() - 1) * 5;
 				for (String line : row.lines) {
 					d.text(line, x + 7, ty, s.readOnly ? FAINT : TEXT, false, false);
+					markFound(d, line, x + 7, ty, false);
 					ty += 10;
 				}
 				control(d, s, right, mid, 88, t);

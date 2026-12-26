@@ -237,6 +237,35 @@ public final class Main {
     System.out.println("  'waypoints' -> " + hits.stream().map(s -> s.mod.name + ":" + s.name).toList());
     check(hits.size() == 2, "finds the SkyHanni and SBO waypoint settings");
 
+    { // Everything written about a feature or its options is searched, and the best match comes first
+      ModEntry m = new ModEntry("skyhanni", "SkyHanni"), b = new ModEntry("butcher", "Butcher");
+      java.util.function.BiFunction<String, String, Setting> mk = (label0, desc) -> { boolean[] v = {false}; return Setting.toggle(m, label0, desc, "", () -> v[0], x -> v[0] = x); };
+      Setting kick = mk.apply("Kick Duration", "Shows how long you have to wait. Useful when a lobby is full."); kick.primary = true;
+      Setting rats = mk.apply("Rat Finder", "Highlights hidden mobs."); rats.primary = true;
+      Setting crown = mk.apply("Crown of Avarice", "Shows its counter."); crown.primary = true;
+      Setting hour = mk.apply("Per hour", "Your coins per hour.\nResets when no rat is killed for a while.");
+      m.settings.add(kick.place(List.of("Misc"), List.of("Kick Duration"))); m.settings.add(rats.place(List.of("Misc"), List.of("Rat Finder")));
+      m.settings.add(crown.place(List.of("Misc"), List.of("Crown of Avarice"))); m.settings.add(hour.place(List.of("Misc"), List.of("Crown of Avarice")));
+      Setting note = Setting.toggle(b, "Reaper", "Butcher has no descriptions to read.", "", () -> false, x -> {}); note.placeholder = true; b.settings.add(note.place(List.of(), List.of()));
+      Library found0 = Library.build(List.of(m, b));
+      java.util.function.Function<String, List<String>> found = s -> found0.search(s, null).stream().map(f -> f.title).toList();
+      check(found.apply("lobby").equals(List.of("Kick Duration")), "a word in a feature's description: " + found.apply("lobby"));
+      check(found0.match(found0.search("lobby", null).get(0)).text().equals("Useful when a lobby is full."), "shows the sentence that matched");
+      check(found.apply("coins").equals(List.of("Crown of Avarice")), "a word in an option's description: " + found.apply("coins"));
+      Search.Match why = found0.match(found0.search("coins", null).get(0));
+      check(why.option() == hour && why.text().equals("Per hour: Your coins per hour."), "says which option: " + why.text());
+      check(found.apply("rat").equals(List.of("Rat Finder", "Crown of Avarice", "Kick Duration")), "whole words before 'duRATion': " + found.apply("rat"));
+      Setting rate = mk.apply("Refresh Rate", "How often it updates."); rate.primary = true;
+      m.settings.add(rate.place(List.of("Misc"), List.of("Refresh Rate"))); Library more = Library.build(List.of(m, b));
+      check(more.search("rat", null).stream().map(f -> f.title).toList().equals(List.of("Rat Finder", "Refresh Rate", "Crown of Avarice", "Kick Duration")), "then the start of a word in a name: " + more.search("rat", null));
+      check(found0.match(found0.search("per hour", null).get(0)).text().startsWith("Per hour: "), "an option found by its name says so");
+      check(found.apply("crown coins").equals(List.of("Crown of Avarice")) && found.apply("COINS  hour").size() == 1, "words from the name and an option together, any case");
+      check(found.apply("skyhanni lobby").equals(List.of("Kick Duration")), "a mod's name plus a word");
+      check(found.apply("lobby coins").isEmpty() && found.apply("zzz").isEmpty(), "every word has to match the same feature");
+      check(found.apply("descriptions").isEmpty() && found.apply("butcher").equals(List.of("Reaper")), "stand-in descriptions aren't searched");
+      check(found0.search("rat", b).isEmpty() && found0.search("rat", m).size() == 3, "only one mod's");
+    }
+
     { // A page that starts with its own switch (SkyHanni's Tunnel Maps) is one feature, not a card called "Enable" and loose ones
       ModEntry m = new ModEntry("skyhanni", "SkyHanni"); boolean[] v = new boolean[4]; String[] n = {"Enable", "Auto Commission", "Compact Gemstone", "Fetchur Solver"};
       for (int k = 0; k < 4; k++) { int j = k; Setting t = Setting.toggle(m, n[k], "", "", () -> v[j], b -> v[j] = b); t.primary = k == 0 || k == 3; m.settings.add(t.place(k == 3 ? java.util.List.of("Mining", "Dwarven") : java.util.List.of("Mining", "Tunnel Maps"), java.util.List.of())); }

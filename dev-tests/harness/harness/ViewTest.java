@@ -260,6 +260,15 @@ public final class ViewTest {
 		check("then the other", view.escape() && !view.isOpen(feature("Chest Timer")));
 		check("and then the menu", !view.escape());
 
+		// A word that's only in an option's description
+		view.setSearch("which colour");
+		draw();
+		check("the card shows which option matched", shows("Chest Color: Which colour.") && !shows("Powder Tracker"));
+		click("Chest Timer");
+		check("its island opens at that option", view.isOpen(feature("Chest Timer")) && shows("Chest Color"));
+		view.setSearch("");
+		view.closeIslands();
+
 		view.open(feature("Chest Timer"));
 		view.open(feature("Powder Tracker"));
 		draw();
